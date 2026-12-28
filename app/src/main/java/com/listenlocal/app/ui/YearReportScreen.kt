@@ -56,8 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.listenlocal.app.domain.ReportExporter
 import com.listenlocal.app.domain.YearStats
-import com.listenlocal.app.ui.theme.GradientBottom
-import com.listenlocal.app.ui.theme.GradientTop
+import com.listenlocal.app.ui.theme.appBackgroundBrush
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,7 +115,7 @@ fun YearReportScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(GradientTop, GradientBottom)))
+            .background(appBackgroundBrush())
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {

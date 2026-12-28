@@ -19,3 +19,16 @@
 - 静态审计：`aapt2` 确认包名 `com.listenlocal.app.debug`、版本 `1.0.0-debug`、versionCode 1、minSdk 26、target/compileSdk 35、四个 ABI，最终权限无 `INTERNET`/`ACCESS_NETWORK_STATE`；APK v2 签名校验通过（Android Debug 证书）；ZIP 共 218 项。
 - 交付 APK：`dist/tingji-1.0.0-debug.apk`，20,200,467 字节，SHA-256 `FF118C8E40E7B223C728B787F9AF2A6C33AD77E17C25664857C9DDDFBA40534B`。同步更新 README 功能、限制、构建与验证说明。
 - 未完成/待验收：工作机无连接 Android 设备（`adb devices` 为空）也无可用模拟器，尚未做 K50 真机安装、实际音频播放、锁屏/通知、HyperOS 后台保活、报告图片目视与 SAF 分享验收；当前为第一阶段 MVP，高级功能见 `task_plan.md` 的待办项。
+
+## 2026-12-29 — 1.1.0 体验迭代
+- 用户反馈四类改进：主题动态取色/跟随系统；按歌手首字母、歌名首字母、播放次数排序；设置与隐私页重排、移除独立「聆听统计」块；补充 FLAC 内嵌封面、歌词展示、小部件和桌面歌词参考成熟音乐软件。
+- 完成主题系统：`ThemeMode`（SYSTEM/LIGHT/DARK）、`ThemePalette`（SYSTEM/AMBER/MINT/OCEAN/SAKURA/VIOLET），Android 12+ 动态取色、启动页与 Compose 界面同步，持久化并即时生效。
+- 完成排序系统：`SongSorter` 使用 `Collator(Locale.CHINA, PRIMARY)` 支持歌名/歌手拼音首字母与有效播放次数排序，列表不显示首字母分组。
+- 重构设置页为卡片分区，统计入口移出设置；新增 `PlaybackService.kt` 注入 `@androidx.annotation.OptIn(UnstableApi::class)`，`ListenApp.kt` 改为等待偏好加载后再构造播放状态。
+- 完成内嵌封面：`ArtworkRepository` + `CoverImage`，支持 FLAC/MP3 等内嵌图片提取、磁盘缓存、首字回退；完整播放页改为封面、标题、作者、进度、歌词入口与播放控制。
+- 完成外部 LRC 歌词：`LyricsRepository`、`LrcParser`、播放页歌词视图与同步滚动；Android 11+ 通过可选所有文件访问读取同目录 `.lrc`，附权限说明与跳转。
+- 完成桌面歌词：`FloatingLyricsOverlay` + 设置开关 + 权限引导 + 播放服务更新当前歌词；支持拖动和跨应用显示。
+- 完成桌面小部件：`MusicWidgetProvider`、`WidgetStateStore`、布局与资源、Widget 元数据、设置页「添加到桌面」；支持封面、曲目信息、上一首/播放暂停/下一首。
+- 构建修复与验证：修正 `PlaybackService` 的 `@OptIn` 注解与 `YearReportScreen` 的 `produceState` lint；新增 LrcParser 6 项、SongSorter 5 项单测；最终 25 项测试全部通过、lint 0 错误、`assembleDebug` 成功。
+- 交付 1.1.0 debug APK 至 `dist/tingji-1.1.0-debug.apk`，20,147,681 字节；aapt2 审计版本/权限通过，最终清单仍无网络权限，v2 签名校验通过。README、task_plan、findings 同步更新。
+- 仍需真机验收：无连接设备或可用模拟器，本轮所有新功能只完成构建与单测/静态验证；FLAC 真实曲库、LRC 权限、HyperOS 悬浮窗/后台、小部件交互与动态取色需在 K50 上实测。

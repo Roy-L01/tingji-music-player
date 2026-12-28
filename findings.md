@@ -40,3 +40,17 @@
 - 统计采用较原计划简化的 MVP 口径：按开始时刻归属自然日/年；有效播放 = 累计满 30 秒或自然播完；不保存跨会话持久状态。后续可升级为跨午夜拆分、会话幂等与年度快照，历史数据模型需迁移。
 - Media3 的 `UnstableApi` 是 AndroidX 实验性注解，Kotlin 编译器会忽略 Kotlin `@OptIn` 且 lint 会报错；正确写法为 `@androidx.annotation.OptIn(UnstableApi::class)`。
 - Windows 中文路径影响 Gradle native watcher 与 test worker；保留原路径，构建时重定向临时目录，测试时用纯 ASCII 目录联接 `D:\listenlocal-build`，不移动用户交付物。
+
+## 1.1.0 迭代（2026-12-29）
+- 用户反馈：主题需变化或跟随系统；排序需按歌手首字母、歌名首字母或播放次数，列表中不要前置字母分组；设置与隐私页排版需整理，聆听统计不要单独占用设置页区块。
+- 用户补充：曲库以 FLAC 为主，内含封面并配套同目录 LRC；点进歌曲需展示封面和歌词；希望有小部件、桌面歌词，参考成熟音乐软件。
+- 主题：新增 `ThemeMode`（跟随系统/浅色/深色）与 5 套内置配色 + 壁纸取色；Android 12+ 使用动态取色，Android 8–11 的「跟随壁纸」回退到绿色品牌色。顶部栏、卡片、按钮、迷你播放器与导航均改用 `MaterialTheme.colorScheme`，不再依赖硬编码橙色。
+- 排序：新增 `SongSorter` 与 `SongSort`（TITLE/ARTIST/PLAY_COUNT）；使用 `Collator`（Locale.CHINA，PRIMARY）实现拼音顺序，英文忽略大小写；次数从去重后的有效聆听会话计算，删除音频后保留历史播放次数；UI 不展示分组首字母。
+- 设置页：重构为「外观主题 / 播放与歌词体验 / 曲库与排序 / 每日目标 / 数据与隐私 / 关于」卡片；统计入口只保留在曲库页，不再在设置页占卡片。
+- 封面：`ArtworkRepository` 用 `MediaMetadataRetriever` 提取内嵌封面，支持内存 LRU 与磁盘缓存；缺失或失败时回退首字渐变；不申请存储读写权限。播放页用封面取色生成渐变氛围背景。
+- 歌词：`LyricsRepository` 仅查找同目录同名 `.lrc`（忽略扩展名大小写）；Android 11+ 需可选「所有文件访问」权限，页面提供解释与跳转；`LrcParser` 支持多时间标签、offset、元数据行、保留同一时间戳译文行，并二分定位当前行；无 LRC 时 displayOnly。
+- 桌面歌词：`FloatingLyricsOverlay` 使用 `TYPE_APPLICATION_OVERLAY`，不抢焦点、可拖动、限位到屏幕；由播放服务根据歌词行/暂停状态更新；需用户主动授予悬浮窗权限，关闭或服务销毁时移除。桌面歌词是单行悬浮文字，尚不是逐句滚动窗。
+- 桌面小部件：`WidgetStateStore` 以 SharedPreferences 保存最近曲目封面/标题/控制状态；`MusicWidgetProvider` 渲染 4×2 封面与上一首/播放暂停/下一首按钮，通过 `MediaSession` 令牌给正在运行的服务发送命令；系统 `RemoteViews` 限制需要纯色背景与 `TextView` 动态内容，复杂 Compose 无法直接用于小部件。
+- 成熟软件/开源参考：本轮交互参考 Auxio、Retro Music Player、Gramophone 及主流本地播放器常见的「主题/排序/内嵌封面/同步歌词/桌面歌词/小部件」做法；实现仍使用官方 Jetpack Compose、Media3、MediaMetadataRetriever、AppWidget 与 WindowManager API，未复制 GPL 源码或引入网络歌词源。
+- 验证结论：25 项单测全部通过（BackupCodec 4、Formatters 4、LrcParser 6、SongSorter 5、StatsCalculator 6）；lint 0 错误、1 条 kapt→KSP 建议；`assembleDebug` 成功。APK 为 `1.1.0-debug`（versionCode 2）、20,147,681 字节、SHA-256 `CC1F65C5710F2DD73BC41FA548B81FADDE1BB78CE461A846880241D10507D8A7`，仍无网络权限。
+- 仍未真机验证：无 Android 设备/模拟器，封面大图内存、HyperOS 悬浮窗与后台保活、FLAC 真实文件 LRC 定位、桌面小部件 onUpdate 刷新、主题取色观感及原有通知/SAF 流程需在 K50 实测。

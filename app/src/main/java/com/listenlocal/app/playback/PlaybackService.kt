@@ -1,6 +1,8 @@
 package com.listenlocal.app.playback
 
+import android.content.Intent
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -11,8 +13,15 @@ import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import com.listenlocal.app.data.AppDatabase
+import com.listenlocal.app.data.AppPreferences
+import com.listenlocal.app.data.ArtworkRepository
 import com.listenlocal.app.data.ListenDao
 import com.listenlocal.app.data.ListenEvent
+import com.listenlocal.app.data.LyricsRepository
+import com.listenlocal.app.data.LyricsResult
+import com.listenlocal.app.domain.LrcDocument
+import com.listenlocal.app.widget.MusicWidgetProvider
+import com.listenlocal.app.widget.WidgetStateStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +55,11 @@ class PlaybackService : MediaSessionService() {
     private var lastKnownPosition: Long = 0L
     private var lastKnownDuration: Long = 0L
     private var completedFlag: Boolean = false
+    private var lyricsOverlay: FloatingLyricsOverlay? = null
+    private var lyricsSongId: Long? = null
+    private var lyricsSongUri: String? = null
+    private var lyricsDocument: LrcDocument? = null
+    private var lyricsNeedsPermission: Boolean = false
 
     override fun onCreate() {
         super.onCreate()
@@ -70,10 +84,20 @@ class PlaybackService : MediaSessionService() {
                     finalizeActive(completed = autoAdvance && previousNearEnd)
                     resetForItem(mediaItem)
                 }
+                WidgetStateStore.saveFromPlayer(applicationContext, player)
+                val widgetSongId = mediaItem?.mediaId?.toLongOrNull()
+                val widgetUri = mediaItem?.localConfiguration?.uri?.toString()
+                if (widgetSongId != null && widgetUri != null) {
+                    serviceScope.launch {
+                        ArtworkRepository.load(applicationContext, widgetSongId, widgetUri)
+                        MusicWidgetProvider.refreshAll(applicationContext)
+                    }
+                }
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 lastTickRealtime = if (isPlaying) SystemClock.elapsedRealtime() else 0L
+                WidgetStateStore.saveFromPlayer(applicationContext, player)
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -92,9 +116,15 @@ class PlaybackService : MediaSessionService() {
                 tick()
             }
         }
+        if (getSharedPreferences(AppPreferences.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(AppPreferences.KEY_FLOATING_LYRICS, false)
+        ) {
+            showFloatingLyrics()
+        }
     }
 
     private suspend fun tick() {
+        updateFloatingLyrics()
         if (!player.isPlaying) {
             lastTickRealtime = 0L
             return
@@ -144,6 +174,79 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
+    private fun showFloatingLyrics() {
+        if (!Settings.canDrawOverlays(this)) return
+        val overlay = lyricsOverlay ?: FloatingLyricsOverlay(this).also { lyricsOverlay = it }
+        if (!overlay.show()) {
+            lyricsOverlay = null
+            return
+        }
+        serviceScope.launch { updateFloatingLyrics() }
+    }
+
+    private fun hideFloatingLyrics() {
+        lyricsOverlay?.hide()
+        lyricsOverlay = null
+        lyricsSongId = null
+        lyricsSongUri = null
+        lyricsDocument = null
+        lyricsNeedsPermission = false
+    }
+
+    private suspend fun updateFloatingLyrics() {
+        val overlay = lyricsOverlay ?: return
+        val item = player.currentMediaItem
+        if (item == null) {
+            overlay.update("听迹 · 暂无播放")
+            return
+        }
+        val metadata = item.mediaMetadata
+        val title = metadata.title?.toString().orEmpty().ifBlank { "未知曲目" }
+        val artist = metadata.artist?.toString().orEmpty().ifBlank { "未知艺术家" }
+        val songId = item.mediaId.toLongOrNull()
+        val songUri = item.localConfiguration?.uri?.toString()
+        if (songId == null) {
+            overlay.update("♪ $title — $artist")
+            return
+        }
+        val mayRetryPermission = lyricsNeedsPermission && LyricsRepository.hasFileAccess(applicationContext)
+        if (songId != lyricsSongId || songUri != lyricsSongUri || mayRetryPermission) {
+            lyricsSongId = songId
+            lyricsSongUri = songUri
+            when (val result = LyricsRepository.load(applicationContext, songId, songUri)) {
+                is LyricsResult.Found -> {
+                    lyricsDocument = result.document
+                    lyricsNeedsPermission = false
+                }
+                LyricsResult.NeedsPermission -> {
+                    lyricsDocument = null
+                    lyricsNeedsPermission = true
+                }
+                LyricsResult.NotFound -> {
+                    lyricsDocument = null
+                    lyricsNeedsPermission = false
+                }
+            }
+        }
+        val document = lyricsDocument
+        val text = when {
+            document == null -> if (lyricsNeedsPermission) {
+                "需在听迹内授权 LRC 歌词"
+            } else {
+                "♪ $title — $artist"
+            }
+            document.lines.isEmpty() -> "♪ $title — $artist"
+            document.synced -> {
+                val index = document.currentLineIndex(player.currentPosition)
+                if (index >= 0) document.lines[index].text.trim().ifBlank { "♪" }
+                else "♪ $title — $artist"
+            }
+            else -> document.lines.firstOrNull { it.text.isNotBlank() }?.text?.trim()
+                ?: "♪ $title — $artist"
+        }
+        overlay.update(text)
+    }
+
     /** Finalizes the active event; onDestroy calls this directly outside serviceScope. */
     private suspend fun finalizeActive(completed: Boolean) {
         val id = activeEventId ?: return
@@ -176,6 +279,18 @@ class PlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession = mediaSession
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SET_FLOATING_LYRICS) {
+            if (intent.getBooleanExtra(EXTRA_FLOATING_LYRICS_ENABLED, false)) {
+                showFloatingLyrics()
+            } else {
+                hideFloatingLyrics()
+            }
+            return START_STICKY
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onDestroy() {
         ticker?.cancel()
         val id = activeEventId
@@ -187,6 +302,8 @@ class PlaybackService : MediaSessionService() {
             }
         }
         activeEventId = null
+        lyricsOverlay?.hide()
+        lyricsOverlay = null
         serviceScope.cancel()
         mediaSession.release()
         player.release()
@@ -195,6 +312,8 @@ class PlaybackService : MediaSessionService() {
 
     companion object {
         const val EXTRA_DURATION_MS = "com.listenlocal.app.extra.DURATION_MS"
+        const val ACTION_SET_FLOATING_LYRICS = "com.listenlocal.app.action.SET_FLOATING_LYRICS"
+        const val EXTRA_FLOATING_LYRICS_ENABLED = "com.listenlocal.app.extra.FLOATING_LYRICS_ENABLED"
         private const val TICK_MS = 500L
         private const val FLUSH_EVERY_MS = 2_500L
         private const val MAX_TICK_DELTA_MS = 1_500L

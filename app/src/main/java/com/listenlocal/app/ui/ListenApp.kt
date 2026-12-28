@@ -2,8 +2,11 @@ package com.listenlocal.app.ui
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -23,7 +26,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -51,7 +53,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -62,29 +63,29 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.listenlocal.app.domain.YearStats
-import com.listenlocal.app.ui.theme.GradientBottom
-import com.listenlocal.app.ui.theme.GradientTop
-import com.listenlocal.app.ui.theme.Ink
-import com.listenlocal.app.ui.theme.MutedText
-import com.listenlocal.app.ui.theme.NightSurface
-import com.listenlocal.app.ui.theme.RaisedSurface
-import com.listenlocal.app.ui.theme.WarmGold
+import com.listenlocal.app.ui.theme.appBackgroundBrush
 import com.listenlocal.app.viewmodel.AppViewModel
 import com.listenlocal.app.viewmodel.PlayerViewModel
 
 @Composable
-fun ListenApp() {
-    val appViewModel: AppViewModel = viewModel()
-    val playerViewModel: PlayerViewModel = viewModel()
+fun ListenApp(
+    appViewModel: AppViewModel = viewModel(),
+    playerViewModel: PlayerViewModel = viewModel(),
+) {
     val context = LocalContext.current
     val songs by appViewModel.songs.collectAsStateWithLifecycle()
     val events by appViewModel.events.collectAsStateWithLifecycle()
     val dailyGoal by appViewModel.dailyGoalMinutes.collectAsStateWithLifecycle()
+    val songSort by appViewModel.songSort.collectAsStateWithLifecycle()
+    val floatingLyricsEnabled by appViewModel.floatingLyricsEnabled.collectAsStateWithLifecycle()
+    val themeMode by appViewModel.themeMode.collectAsStateWithLifecycle()
+    val themePalette by appViewModel.themePalette.collectAsStateWithLifecycle()
     val scanning by appViewModel.scanning.collectAsStateWithLifecycle()
     val restorePreview by appViewModel.restorePreview.collectAsStateWithLifecycle()
     val playerState by playerViewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var showStats by rememberSaveable { mutableStateOf(false) }
     var showPlayer by rememberSaveable { mutableStateOf(false) }
     var reportStats by remember { mutableStateOf<YearStats?>(null) }
 
@@ -123,7 +124,7 @@ fun ListenApp() {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(GradientTop, GradientBottom))),
+            .background(appBackgroundBrush()),
     ) {
         val activeReport = reportStats
         when {
@@ -154,6 +155,7 @@ fun ListenApp() {
                                 title = playerState.title,
                                 artist = playerState.artist,
                                 songId = playerState.songId ?: 0L,
+                                songUri = playerState.mediaUri,
                                 isPlaying = playerState.isPlaying,
                                 progress = playerState.progress,
                                 onClick = { showPlayer = true },
@@ -161,24 +163,21 @@ fun ListenApp() {
                             )
                         }
                         NavigationBar(
-                            containerColor = NightSurface.copy(alpha = 0.98f),
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.98f),
                             tonalElevation = 0.dp,
                         ) {
                             NavigationItem(
                                 selected = selectedTab == 0,
-                                onClick = { selectedTab = 0 },
+                                onClick = {
+                                    selectedTab = 0
+                                    showStats = false
+                                },
                                 icon = Icons.Rounded.LibraryMusic,
                                 label = "本地音乐",
                             )
                             NavigationItem(
                                 selected = selectedTab == 1,
                                 onClick = { selectedTab = 1 },
-                                icon = Icons.Rounded.BarChart,
-                                label = "聆听统计",
-                            )
-                            NavigationItem(
-                                selected = selectedTab == 2,
-                                onClick = { selectedTab = 2 },
                                 icon = Icons.Rounded.Settings,
                                 label = "设置",
                             )
@@ -192,28 +191,55 @@ fun ListenApp() {
                         .padding(innerPadding),
                 ) {
                     when (selectedTab) {
-                        0 -> SongsScreen(
-                            songs = songs,
-                            currentSongId = playerState.songId,
-                            permissionGranted = permissionGranted,
-                            scanning = scanning,
-                            onRequestPermission = requestPermission,
-                            onRefresh = appViewModel::refreshLibrary,
-                            onPlaySong = playerViewModel::playSongs,
-                        )
-
-                        1 -> StatsScreen(
-                            events = events,
-                            dailyGoalMinutes = dailyGoal,
-                            onOpenReport = { stats -> reportStats = stats },
-                        )
+                        0 -> if (showStats) {
+                            StatsScreen(
+                                events = events,
+                                dailyGoalMinutes = dailyGoal,
+                                onBack = { showStats = false },
+                                onOpenReport = { stats -> reportStats = stats },
+                            )
+                        } else {
+                            SongsScreen(
+                                songs = songs,
+                                events = events,
+                                dailyGoalMinutes = dailyGoal,
+                                currentSongId = playerState.songId,
+                                permissionGranted = permissionGranted,
+                                scanning = scanning,
+                                sort = songSort,
+                                onSortChange = appViewModel::setSongSort,
+                                onOpenStats = { showStats = true },
+                                onRequestPermission = requestPermission,
+                                onRefresh = appViewModel::refreshLibrary,
+                                onPlaySong = playerViewModel::playSongs,
+                            )
+                        }
 
                         else -> SettingsScreen(
                             songsCount = songs.size,
                             eventsCount = events.size,
                             dailyGoalMinutes = dailyGoal,
+                            themeMode = themeMode,
+                            themePalette = themePalette,
+                            songSort = songSort,
+                            floatingLyricsEnabled = floatingLyricsEnabled,
                             scanning = scanning,
                             restorePreview = restorePreview,
+                            onThemeModeChange = appViewModel::setThemeMode,
+                            onThemePaletteChange = appViewModel::setThemePalette,
+                            onSongSortChange = appViewModel::setSongSort,
+                            onFloatingLyricsToggle = { enabled ->
+                                if (enabled && !Settings.canDrawOverlays(context)) {
+                                    Toast.makeText(
+                                        context,
+                                        "请允许「显示在其他应用的上层」，返回后再打开开关",
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                    openOverlayPermissionSettings(context)
+                                } else {
+                                    appViewModel.setFloatingLyricsEnabled(enabled)
+                                }
+                            },
                             onGoalChange = appViewModel::setDailyGoalMinutes,
                             onRefresh = appViewModel::refreshLibrary,
                             onExport = appViewModel::exportBackup,
@@ -242,11 +268,11 @@ private fun RowScope.NavigationItem(
         icon = { Icon(icon, contentDescription = label, modifier = Modifier.size(23.dp)) },
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
         colors = NavigationBarItemDefaults.colors(
-            selectedIconColor = Ink,
-            selectedTextColor = WarmGold,
-            indicatorColor = WarmGold,
-            unselectedIconColor = MutedText,
-            unselectedTextColor = MutedText,
+            selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primary,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         ),
     )
 }
@@ -256,6 +282,7 @@ private fun MiniPlayer(
     title: String,
     artist: String,
     songId: Long,
+    songUri: String?,
     isPlaying: Boolean,
     progress: Float,
     onClick: () -> Unit,
@@ -268,8 +295,8 @@ private fun MiniPlayer(
             .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(22.dp),
-        color = RaisedSurface.copy(alpha = 0.98f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.98f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)),
         shadowElevation = 10.dp,
         tonalElevation = 0.dp,
     ) {
@@ -280,8 +307,9 @@ private fun MiniPlayer(
                     .padding(start = 10.dp, top = 9.dp, bottom = 8.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Artwork(
-                    seed = songId,
+                CoverArt(
+                    songId = songId,
+                    songUri = songUri,
                     label = title.ifBlank { "♪" },
                     modifier = Modifier.size(44.dp),
                     corner = 12.dp,
@@ -321,7 +349,7 @@ private fun MiniPlayer(
                     .fillMaxWidth()
                     .height(2.dp),
                 color = MaterialTheme.colorScheme.primary,
-                trackColor = Color.White.copy(alpha = 0.06f),
+                trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
             )
         }
     }
@@ -336,3 +364,14 @@ private fun audioPermissionName(): String =
 
 private fun hasAudioPermission(context: Context): Boolean =
     ContextCompat.checkSelfPermission(context, audioPermissionName()) == PackageManager.PERMISSION_GRANTED
+
+private fun openOverlayPermissionSettings(context: Context) {
+    val packageUri = Uri.parse("package:${context.packageName}")
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri))
+    }.onFailure {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri))
+        }
+    }
+}

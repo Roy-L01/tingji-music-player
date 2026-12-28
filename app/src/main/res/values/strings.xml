@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">听迹</string>
+    <string name="widget_description">听迹桌面小部件：显示封面，切换上一首、播放或暂停、下一首。</string>
+    <string name="widget_cover_description">专辑封面</string>
+    <string name="widget_empty">还没有播放歌曲</string>
+    <string name="widget_prev">上一首</string>
+    <string name="widget_play">播放</string>
+    <string name="widget_pause">暂停</string>
+    <string name="widget_next">下一首</string>
+    <string name="unknown_title">未知曲目</string>
+    <string name="unknown_artist">未知艺术家</string>
 </resources>

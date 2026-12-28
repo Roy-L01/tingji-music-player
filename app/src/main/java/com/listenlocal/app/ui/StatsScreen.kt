@@ -18,11 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -32,13 +34,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,13 +59,14 @@ import kotlin.math.roundToInt
 fun StatsScreen(
     events: List<ListenEvent>,
     dailyGoalMinutes: Int,
+    onBack: () -> Unit,
     onOpenReport: (YearStats) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     val years = remember(events) { StatsCalculator.availableYears(events, zone) }
-    var selectedYear by rememberSaveable { mutableStateOf(today.year) }
+    var selectedYear by rememberSaveable { mutableIntStateOf(today.year) }
     LaunchedEffect(years) {
         if (selectedYear !in years && years.isNotEmpty()) selectedYear = years.first()
     }
@@ -81,6 +84,13 @@ fun StatsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "header") {
+            FilledTonalIconButton(
+                onClick = onBack,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(Icons.Rounded.ArrowBack, contentDescription = "返回本地音乐")
+            }
+            Spacer(Modifier.height(10.dp))
             PageHeader(
                 eyebrow = "LISTENING · YEAR IN REVIEW",
                 title = "聆听统计",
@@ -154,7 +164,7 @@ fun StatsScreen(
                             .height(8.dp)
                             .clip(RoundedCornerShape(8.dp)),
                         color = MaterialTheme.colorScheme.primary,
-                        trackColor = Color.White.copy(alpha = 0.08f),
+                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                     )
                     SparklineWeek(week = week)
                 }
@@ -311,7 +321,7 @@ fun StatsScreen(
                                 }
                             }
                             if (index < stats.topSongs.lastIndex) {
-                                HorizontalDivider(color = Color.White.copy(alpha = 0.06f))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                             }
                         }
                     }
@@ -358,7 +368,7 @@ fun StatsScreen(
                                         .height(5.dp)
                                         .clip(RoundedCornerShape(5.dp)),
                                     color = MaterialTheme.colorScheme.secondary,
-                                    trackColor = Color.White.copy(alpha = 0.07f),
+                                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                                 )
                             }
                         }

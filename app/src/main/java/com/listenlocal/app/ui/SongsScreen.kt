@@ -29,8 +29,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -49,27 +52,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.listenlocal.app.data.ListenEvent
 import com.listenlocal.app.data.SongRecord
+import com.listenlocal.app.data.SongSort
+import com.listenlocal.app.domain.SongSorter
+import com.listenlocal.app.domain.StatsCalculator
+import com.listenlocal.app.domain.formatCompactDuration
 import com.listenlocal.app.domain.formatTrackDuration
-import java.text.Collator
+import com.listenlocal.app.domain.minutesLabel
+import java.time.LocalDate
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SongsScreen(
     songs: List<SongRecord>,
+    events: List<ListenEvent>,
+    dailyGoalMinutes: Int,
     currentSongId: Long?,
     permissionGranted: Boolean,
     scanning: Boolean,
+    sort: SongSort,
+    onSortChange: (SongSort) -> Unit,
+    onOpenStats: () -> Unit,
     onRequestPermission: () -> Unit,
     onRefresh: () -> Unit,
     onPlaySong: (List<SongRecord>, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    val sortedSongs = remember(songs) {
-        val collator = Collator.getInstance(Locale.CHINA)
-        songs.sortedWith { a, b -> collator.compare(a.title, b.title) }
+    val today = LocalDate.now()
+    val todayMs = remember(events, today) {
+        StatsCalculator.listenedOn(events, today)
+    }
+    val yearMs = remember(events, today.year) {
+        StatsCalculator.calculate(events, today.year).totalMs
+    }
+    val goalMs = dailyGoalMinutes * 60_000f
+    val todayProgress = if (goalMs > 0f) (todayMs / goalMs).coerceIn(0f, 1f) else 0f
+    val playCounts = remember(events) { SongSorter.playCounts(events) }
+    val sortedSongs = remember(songs, sort, playCounts) {
+        SongSorter.sort(songs, sort, playCounts)
     }
     val filtered = remember(sortedSongs, query) {
         val needle = query.trim().lowercase(Locale.ROOT)
@@ -92,7 +115,15 @@ fun SongsScreen(
                 title = "听迹",
                 subtitle = "你的本地音乐，和每一分钟的聆听足迹。",
             )
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(16.dp))
+            ListeningSnapshotCard(
+                todayMs = todayMs,
+                dailyGoalMinutes = dailyGoalMinutes,
+                todayProgress = todayProgress,
+                yearMs = yearMs,
+                onClick = onOpenStats,
+            )
+            Spacer(Modifier.height(14.dp))
         }
 
         if (!permissionGranted) {
@@ -162,7 +193,7 @@ fun SongsScreen(
                         focusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                         unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
                         focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
-                        unfocusedBorderColor = Color.White.copy(alpha = 0.08f),
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
                 )
                 Spacer(Modifier.height(4.dp))
@@ -176,13 +207,11 @@ fun SongsScreen(
                             text = if (query.isBlank()) "${songs.size} 首本地歌曲" else "找到 ${filtered.size} 首",
                             style = MaterialTheme.typography.titleMedium,
                         )
-                        if (sortedSongs.isNotEmpty()) {
-                            Text(
-                                "按歌曲名排序",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            text = sortDescription(sort),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalIconButton(
@@ -211,6 +240,8 @@ fun SongsScreen(
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                SortChips(sort = sort, onSortChange = onSortChange)
             }
         }
 
@@ -253,6 +284,7 @@ fun SongsScreen(
 
         itemsIndexed(filtered, key = { _, song -> song.id }) { index, song ->
             val isActive = song.id == currentSongId
+            val plays = playCounts[song.id] ?: 0
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -264,15 +296,16 @@ fun SongsScreen(
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                    else Color.White.copy(alpha = 0.04f),
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                 ),
             ) {
                 Row(
                     modifier = Modifier.padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Artwork(
-                        seed = song.id,
+                    CoverArt(
+                        songId = song.id,
+                        songUri = song.uri,
                         label = song.title,
                         modifier = Modifier.size(54.dp),
                         corner = 14.dp,
@@ -312,10 +345,134 @@ fun SongsScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
+                        } else if (plays > 0) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "$plays 次播放",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+private fun sortDescription(sort: SongSort): String = when (sort) {
+    SongSort.TITLE -> "按歌名首字母 · 中文按拼音排序"
+    SongSort.ARTIST -> "按歌手首字母 · 中文按拼音排序"
+    SongSort.PLAY_COUNT -> "按播放次数 · 从高到低排序"
+}
+
+@Composable
+private fun ListeningSnapshotCard(
+    todayMs: Long,
+    dailyGoalMinutes: Int,
+    todayProgress: Float,
+    yearMs: Long,
+    onClick: () -> Unit,
+) {
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick),
+        padding = 16.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "今日聆听",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = "${minutesLabel(todayMs)} 分钟",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { todayProgress },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(3.dp)),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = "每日目标 $dailyGoalMinutes 分钟",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.size(16.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.End,
+            ) {
+                Text(
+                    text = "今年累计",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = formatCompactDuration(yearMs),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "统计与年度长图  ›",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SortChips(
+    sort: SongSort,
+    onSortChange: (SongSort) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SongSort.entries.forEach { option ->
+            val label = when (option) {
+                SongSort.TITLE -> "歌名 A–Z"
+                SongSort.ARTIST -> "歌手 A–Z"
+                SongSort.PLAY_COUNT -> "播放次数"
+            }
+            FilterChip(
+                selected = sort == option,
+                onClick = { onSortChange(option) },
+                label = { Text(label) },
+                colors = FilterChipDefaults.filterChipColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedContainerColor = MaterialTheme.colorScheme.primary,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+                ),
+                border = FilterChipDefaults.filterChipBorder(
+                    enabled = true,
+                    selected = sort == option,
+                    borderColor = MaterialTheme.colorScheme.outlineVariant,
+                    selectedBorderColor = MaterialTheme.colorScheme.primary,
+                ),
+            )
         }
     }
 }

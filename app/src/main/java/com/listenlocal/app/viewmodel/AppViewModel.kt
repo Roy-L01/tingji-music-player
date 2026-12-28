@@ -1,6 +1,7 @@
 package com.listenlocal.app.viewmodel
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -8,11 +9,15 @@ import com.listenlocal.app.data.AppDatabase
 import com.listenlocal.app.data.AppPreferences
 import com.listenlocal.app.data.ListenEvent
 import com.listenlocal.app.data.MusicScanner
+import com.listenlocal.app.data.SongSort
 import com.listenlocal.app.data.SongRecord
+import com.listenlocal.app.data.ThemeMode
+import com.listenlocal.app.data.ThemePalette
 import com.listenlocal.app.domain.BackupCodec
 import com.listenlocal.app.domain.BackupPayload
 import com.listenlocal.app.domain.ReportExporter
 import com.listenlocal.app.domain.YearStats
+import com.listenlocal.app.playback.PlaybackService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +46,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val events: StateFlow<List<ListenEvent>> = dao.observeEvents()
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val dailyGoalMinutes: StateFlow<Int> = preferences.dailyGoalMinutes
+    val themeMode: StateFlow<ThemeMode> = preferences.themeMode
+    val themePalette: StateFlow<ThemePalette> = preferences.themePalette
+    val songSort: StateFlow<SongSort> = preferences.songSort
+    val floatingLyricsEnabled: StateFlow<Boolean> = preferences.floatingLyricsEnabled
 
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning.asStateFlow()
@@ -68,6 +77,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setDailyGoalMinutes(minutes: Int) = preferences.setDailyGoalMinutes(minutes)
+
+    fun setThemeMode(mode: ThemeMode) = preferences.setThemeMode(mode)
+
+    fun setThemePalette(palette: ThemePalette) = preferences.setThemePalette(palette)
+
+    fun setSongSort(sort: SongSort) = preferences.setSongSort(sort)
+
+    fun setFloatingLyricsEnabled(enabled: Boolean) {
+        preferences.setFloatingLyricsEnabled(enabled)
+        app.startService(
+            Intent(app, PlaybackService::class.java)
+                .setAction(PlaybackService.ACTION_SET_FLOATING_LYRICS)
+                .putExtra(PlaybackService.EXTRA_FLOATING_LYRICS_ENABLED, enabled),
+        )
+    }
 
     fun exportBackup(uri: Uri) {
         viewModelScope.launch {

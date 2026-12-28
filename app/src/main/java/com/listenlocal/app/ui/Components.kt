@@ -1,6 +1,8 @@
 package com.listenlocal.app.ui
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,18 +25,27 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.listenlocal.app.data.ArtworkRepository
 
 private val artworkPalettes = listOf(
     listOf(Color(0xFFE59A52), Color(0xFF9C4221)),
@@ -99,6 +110,41 @@ fun Artwork(
     }
 }
 
+/**
+ * Shows embedded cover art when the audio file has one, otherwise falls back to
+ * the generated themed artwork. Loading and extraction happen off the main thread.
+ */
+@Composable
+fun CoverArt(
+    songId: Long?,
+    songUri: String?,
+    label: String,
+    modifier: Modifier = Modifier,
+    corner: Dp = 16.dp,
+    glyphSize: Int = 18,
+) {
+    if (songId == null || songUri.isNullOrBlank()) {
+        Artwork(seed = songId ?: 0L, label = label, modifier = modifier, corner = corner, glyphSize = glyphSize)
+        return
+    }
+    val context = LocalContext.current
+    var bitmap by remember(songId, songUri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(songId, songUri) {
+        bitmap = ArtworkRepository.load(context.applicationContext, songId, songUri)
+    }
+    val cover = bitmap
+    if (cover != null) {
+        Image(
+            bitmap = cover.asImageBitmap(),
+            contentDescription = "专辑封面：$label",
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(corner)),
+        )
+    } else {
+        Artwork(seed = songId, label = label, modifier = modifier, corner = corner, glyphSize = glyphSize)
+    }
+}
+
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
@@ -113,7 +159,7 @@ fun GlassCard(
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = shape,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f)),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
         tonalElevation = 0.dp,
     ) {
         Box(modifier = Modifier.padding(padding)) {
@@ -126,8 +172,8 @@ fun GlassCard(
 fun PageHeader(
     eyebrow: String,
     title: String,
-    subtitle: String? = null,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
