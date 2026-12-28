@@ -45,4 +45,14 @@ class FormattersTest {
         assertEquals("2", minutesLabel(90_000L))
         assertEquals("11", minutesLabel(660_000L))
     }
+
+    @Test
+    fun formatRoundedDuration_isConsistentAcrossSummaryCards() {
+        assertEquals("0 分钟", formatRoundedDuration(0L))
+        assertEquals("<1 分钟", formatRoundedDuration(30_000L))
+        assertEquals("1 分钟", formatRoundedDuration(89_000L))
+        assertEquals("2 分钟", formatRoundedDuration(111_267L))
+        assertEquals("1 小时", formatRoundedDuration(3_590_000L))
+        assertEquals("2 小时 3 分钟", formatRoundedDuration(7_380_000L))
+    }
 }

@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,9 +48,8 @@ import com.listenlocal.app.data.ListenEvent
 import com.listenlocal.app.domain.StatsCalculator
 import com.listenlocal.app.domain.YearStats
 import com.listenlocal.app.domain.formatCompactDuration
-import com.listenlocal.app.domain.formatDuration
+import com.listenlocal.app.domain.formatRoundedDuration
 import com.listenlocal.app.domain.formatTrackDuration
-import com.listenlocal.app.domain.minutesLabel
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -88,7 +87,7 @@ fun StatsScreen(
                 onClick = onBack,
                 modifier = Modifier.size(40.dp),
             ) {
-                Icon(Icons.Rounded.ArrowBack, contentDescription = "返回本地音乐")
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回本地音乐")
             }
             Spacer(Modifier.height(10.dp))
             PageHeader(
@@ -136,7 +135,7 @@ fun StatsScreen(
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "${minutesLabel(todayMs)} 分钟",
+                                formatRoundedDuration(todayMs),
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -181,7 +180,7 @@ fun StatsScreen(
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = formatDuration(stats.totalMs),
+                        text = formatRoundedDuration(stats.totalMs),
                         style = MaterialTheme.typography.displaySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

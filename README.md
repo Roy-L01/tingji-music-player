@@ -4,7 +4,9 @@
 
 项目针对 **Redmi K50 / HyperOS 2.0.10.0（Android 14 / API 34）** 设计，最低支持 Android 8.0（API 26），使用 Kotlin、Jetpack Compose Material 3、Media3（ExoPlayer + MediaSessionService）、Room 和 SharedPreferences。
 
-> 版本：`1.1.0`（debug 构建，版本号 2，应用 ID `com.listenlocal.app.debug`）。这是可侧载的开发签名 APK，不是上架应用商店的正式签名包。
+> 版本：`1.2.0`（debug 构建，版本号 3，应用 ID `com.listenlocal.app.debug`）。这是可侧载的开发签名 APK，不是上架应用商店的正式签名包。
+
+本版重点：主题跟随系统与壁纸取色、深色模式对比度修复；中文拼音与英文混排的真实 A–Z 排序；设置页信息层级重整；FLAC 内嵌封面与同目录 LRC 歌词；暂停自动隐藏的桌面歌词；可控制播放的桌面小部件。
 
 ## 已实现功能
 
@@ -12,7 +14,7 @@
 - 曲库扫描只申请音频权限：Android 13+ 使用 `READ_MEDIA_AUDIO`，Android 12 及以下使用 `READ_EXTERNAL_STORAGE`。歌词与桌面歌词的额外权限均为可选，不授予时基础播放与曲库仍可用。
 - 通过 `MediaStore` 扫描设备上的本地音乐，保存到 Room；支持手动刷新曲库。
 - 按歌曲名、艺术家、专辑实时搜索；无歌曲、无权限、无搜索结果均有对应空状态。
-- 支持按歌名首字母、歌手首字母或播放次数排序；中文按拼音顺序，英文忽略大小写，播放次数相同再按歌名排序。列表直接展示歌曲，不插入字母分组标题。
+- 支持按歌名首字母、歌手首字母或播放次数排序；中文经 `pinyin4j` 转写为不带声调的拼音后与英文统一比较，实现中英混排的真实 A–Z 顺序（如 Adele → 陈奕迅 → Taylor Swift → 五月天 → 周杰伦），同音时用中文 Collator、原始文本与 MediaStore ID 稳定排序；播放次数从有效聆听历史计算，相同次数按歌名排序。列表直接展示歌曲，不插入字母分组标题。
 - 点击任意歌曲从该位置连续播放；支持播放全部、上一首/下一首、拖动进度、随机播放、列表循环、单曲循环。
 - 播放由 Media3 `MediaSessionService` 承载，支持音频焦点、耳机拔出暂停、锁屏/通知栏媒体控制（由 Media3 提供），应用退到后台仍由前台服务播放。
 - 底部迷你播放条与沉浸式播放页；自动读取 FLAC、MP3、M4A 等本地音频内嵌的专辑封面，带内存与磁盘缓存，并以当前封面生成页面氛围背景；无封面时回退到歌曲首字渐变图案。
@@ -21,7 +23,7 @@
 - 播放页点击「歌词」进入歌词视图：顶部展示封面、歌名、歌手与专辑，下面按 LRC 时间戳逐行高亮并自动滚动到当前句，保留同一时间戳的双语/翻译行；无时间戳歌词以纯文本滚动显示。
 - 查找与音频同目录、同主文件名的 `.lrc` 歌词（不区分扩展名大小写，兼容 UTF-8 BOM、`[offset:]`、一行多时间标签）。Android 11+ 读取非媒体文件需要用户主动开启「所有文件访问权限」，应用内提供说明与跳转按钮，仅用于读取歌词。
 - 外观支持「跟随系统 / 浅色 / 深色」三种模式；配色支持「跟随壁纸取色 / 琥珀 / 薄荷 / 深海 / 樱粉 / 星紫」。Android 12 以下选择「跟随」时回退到内置主题色。主题、配色、排序与桌面歌词开关均会持久化。
-- 桌面歌词：在设置中开启并授予「显示在其他应用上层」后，播放时会在其他应用上方显示一行当前歌词；可按住上下左右拖动，切歌与暂停时同步更新，关闭开关或销毁播放服务时移除。
+- 桌面歌词：在设置中开启并授予「显示在其他应用上层」后，播放时会在其他应用上方显示一行当前歌词；可按住上下左右拖动，切歌时同步更新；暂停时自动隐藏，恢复播放时重现，关闭开关或销毁播放服务时移除。
 - 桌面小部件：在设置中点击「添加到桌面」，或长按桌面空白处 → 小部件 → 听迹。支持 4×2 及可调整尺寸，显示专辑封面、歌名、歌手，上一首 / 播放或暂停 / 下一首按钮通过 MediaSession 控制当前播放。HyperOS 可能需要在系统授权弹窗中确认。
 
 ### 聆听统计
@@ -72,6 +74,7 @@ JSON 备份是明文文件，包含歌名、艺术家、专辑名与收听历史
 - 服务正常销毁时会同步刷入最后一段时长；如果进程被系统直接杀死，最多可能丢失最近约 2.5 秒的检查点后时长。
 - 本版已包含主题/排序、内嵌封面、同目录 LRC、桌面歌词与桌面小部件；原始规划中的**高级功能仍未全部实现**：歌单、收藏、独立播放队列界面、文件夹浏览、睡眠定时、音频均衡器、曲库持久化队列恢复、跨午夜按日拆分、会话级防重复幂等 ID、年度快照表与季度/上下半年同比等高级报告维度。年度统计是实时从聆听事实表计算，因此始终与账本一致。
 - 歌词当前仅解析音频同目录的外部 `.lrc`，尚未读取音频文件内嵌的 USLT/LYRICS 标签，也不含自动翻译、偏移微调或长按复制；没有 LRC 时不会联网搜索。
+- 拼音排序使用每个汉字的首个标准读音；歌名或歌手中的多音字、生僻字可能需要人工校正标签后才能得到符合语境的次序。
 - 桌面歌词为单行悬浮文字，不是逐句滚动歌词窗；需保持播放服务存活并授予悬浮窗权限。部分 HyperOS 版本会限制后台悬浮窗，需在系统设置中允许显示在其他应用上层并允许后台运行。
 - 桌面小部件展示最近一次播放状态；应用进程被系统彻底回收后，小部件可继续显示最近封面与信息，但播放控制依赖仍在运行的 MediaSession，冷启动恢复上次播放队列尚未实现。
 
@@ -104,7 +107,7 @@ Windows 下若工作区路径含中文，Gradle 单元测试工作进程可能�
 安装到已开启 USB 调试的 K50：
 
 ```powershell
-adb install -r .\dist\tingji-1.1.0-debug.apk
+adb install -r .\dist\tingji-1.2.0-debug.apk
 ```
 
 首次启动后允许「音乐和音频」权限；Android 13+ 可同时允许通知权限以显示媒体通知。进入播放页查看封面与歌词后，如提示缺少歌词权限，可按页面按钮前往开启「所有文件访问权限」；如要使用桌面歌词，在设置中打开开关并按提示授予悬浮窗权限。若 HyperOS 在锁屏或后台中断播放、悬浮歌词或小部件刷新，请在系统设置中允许本应用自启动/无限制省电、允许通知，并允许显示在其他应用上层。
@@ -141,7 +144,7 @@ app/src/main/java/com/listenlocal/app/
 └── ui/                           # Compose 页面、歌词页、设置卡片与主题
 ```
 
-单元测试位于 `app/src/test/java/com/listenlocal/app/domain/`，共 25 个测试，覆盖统计计算、格式化、备份编解码与校验、LRC 解析与排序。
+单元测试位于 `app/src/test/java/com/listenlocal/app/domain/`，共 29 个测试，覆盖统计计算、格式化、备份编解码与校验、LRC 解析，以及中英混排拼音排序与有效播放次数排序。
 
 ## 开源参考与许可
 
@@ -151,15 +154,16 @@ app/src/main/java/com/listenlocal/app/
 - [Gramophone](https://github.com/FoedusProgramme/Gramophone)：Media3 + 现代 Material 设计，专注本地曲库。
 - [Retro Music Player](https://github.com/RetroMusicPlayer/RetroMusicPlayer)：MediaStore 本地曲库与统计/报告类体验参考。
 
-本项目自身代码为原创实现；引入的 Jetpack Compose、Media3、Room、DataStore 等遵循各自 Apache 2.0 等开源许可。详见 [findings.md](findings.md)。
+本项目自身代码为原创实现；引入的 Jetpack Compose、Media3、Room、SharedPreferences、`pinyin4j` 等依赖遵循各自的开源许可。详见 [findings.md](findings.md)。
 
 ## 验证状态
 
-见 [progress.md](progress.md) 获取完整构建与测试记录。当前版本 `1.1.0` 的验证结果：
+见 [progress.md](progress.md) 获取完整构建与测试记录。当前版本 `1.2.0` 的验证结果：
 
-- `testDebugUnitTest`：25 个测试全部通过（BackupCodec 4、Formatters 4、LrcParser 6、SongSorter 5、StatsCalculator 6；0 失败、0 错误、0 跳过）。
+- `testDebugUnitTest`：29 个测试全部通过（BackupCodec 4、Formatters 5、LrcParser 6、SongSorter 8、StatsCalculator 6；0 失败、0 错误、0 跳过）。
 - `lintDebug`：通过，0 个错误；剩余 1 条非阻塞提示：Room 仍使用 kapt 而建议迁移 KSP（保留现有注解处理配置，避免引入构建风险）。
-- `assembleDebug`：构建成功；`aapt2` 确认包名 `com.listenlocal.app.debug`、版本 `1.1.0-debug`、versionCode 2、minSdk 26、target/compileSdk 35。可选权限 `MANAGE_EXTERNAL_STORAGE` 与 `SYSTEM_ALERT_WINDOW` 已声明用于歌词与悬浮歌词；最终清单仍不含 `INTERNET` 和 `ACCESS_NETWORK_STATE`。
-- 交付 APK：[dist/tingji-1.1.0-debug.apk](dist/tingji-1.1.0-debug.apk)，20,147,681 字节，SHA-256 `CC1F65C5710F2DD73BC41FA548B81FADDE1BB78CE461A846880241D10507D8A7`，APK 签名方案 v2 验证通过（Android Debug 证书，v1 未启用）。
+- `assembleDebug`：构建成功；`aapt2` 确认包名 `com.listenlocal.app.debug`、版本 `1.2.0-debug`、versionCode 3、minSdk 26、target/compileSdk 35。可选权限 `MANAGE_EXTERNAL_STORAGE` 与 `SYSTEM_ALERT_WINDOW` 已声明用于歌词与悬浮歌词；最终清单仍不含 `INTERNET` 和 `ACCESS_NETWORK_STATE`。
+- 交付 APK：[dist/tingji-1.2.0-debug.apk](dist/tingji-1.2.0-debug.apk)，20,665,744 字节，SHA-256 `5D8D9066ECE5D793F8E6F7D3CFBA6D74DD3A376371B046B5119AF48A96174927`，APK 签名方案 v2 验证通过（Android Debug 证书，v1 未启用）。
+- 模拟器验收：在已删除的 Android 14（API 34）x86_64 模拟器上，用 6 首带内嵌封面和同目录 LRC 的合成 FLAC 测试曲目验证了中英混排歌名/歌手排序、播放次数排序、浅色/深色/跟随系统主题与配色切换、深色设置页文字可读性、聆听分钟统计、全屏歌词、桌面歌词跨应用显示/拖动/暂停自动隐藏、桌面小部件添加与上一首/播放暂停/下一首控制。模拟器已按用户要求于 2026-12-29 删除，后续不再使用模拟器。
 
-当前工作机没有连接 Android 设备，也无可用 Android 模拟器，因此上述均为构建、单元测试与静态验证。以下项目仍需在 K50 / HyperOS 上真机验收：FLAC 内嵌封面读取与内存占用、同目录 LRC 权限与定位、悬浮歌词授权/拖动/跨应用显示、桌面小部件的添加/尺寸调整/按钮控制、主题取色观感，以及原有后台保活、通知栏、SAF 保存/分享和备份恢复路径。
+尚未在 K50 / HyperOS 真机验证的是真实曲库的 FLAC 内嵌封面读取与内存占用、同目录 LRC 权限与定位、HyperOS 对悬浮窗/小部件的授权与后台保活、壁纸取色观感，以及通知栏、锁屏控制和 SAF 保存/分享、备份恢复路径。这些交由用户在真机上验收。

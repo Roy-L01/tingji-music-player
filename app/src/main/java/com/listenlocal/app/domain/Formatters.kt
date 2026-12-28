@@ -35,3 +35,18 @@ fun minutesLabel(ms: Long): String {
     if (ms < 60_000L) return "<1"
     return (ms / 60_000.0).roundToInt().toString()
 }
+
+/**
+ * Summary duration used by every headline card, yearly report and exported poster.
+ * Rounding once here keeps "today" and "this year" from showing different minute counts
+ * for the same sessions (e.g. 1m51s is consistently shown as 2 分钟).
+ */
+fun formatRoundedDuration(ms: Long): String {
+    if (ms <= 0L) return "0 分钟"
+    if (ms < 60_000L) return "<1 分钟"
+    val totalMinutes = (ms / 60_000.0).roundToInt()
+    if (totalMinutes < 60) return "$totalMinutes 分钟"
+    val hours = totalMinutes / 60
+    val minutes = totalMinutes % 60
+    return if (minutes == 0) "$hours 小时" else "$hours 小时 $minutes 分钟"
+}

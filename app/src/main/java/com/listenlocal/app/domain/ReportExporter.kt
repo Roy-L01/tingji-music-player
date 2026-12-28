@@ -96,7 +96,7 @@ object ReportExporter {
         // Summary card.
         drawCard(canvas, left, 440f, right, 900f)
         canvas.drawText("年度累计聆听", left + 52f, 522f, paint(34f, withAlpha(WHITE, 188)))
-        canvas.drawText(formatDuration(stats.totalMs), left + 52f, 634f, paint(86f, MINT, bold = true))
+        canvas.drawText(formatRoundedDuration(stats.totalMs), left + 52f, 634f, paint(86f, MINT, bold = true))
         val metrics = listOf(
             "有效播放" to "${stats.playCount} 次",
             "邂逅曲目" to "${stats.uniqueSongs} 首",

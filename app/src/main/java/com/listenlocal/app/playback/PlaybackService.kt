@@ -98,6 +98,9 @@ class PlaybackService : MediaSessionService() {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 lastTickRealtime = if (isPlaying) SystemClock.elapsedRealtime() else 0L
                 WidgetStateStore.saveFromPlayer(applicationContext, player)
+                if (floatingLyricsEnabled()) {
+                    if (isPlaying) showFloatingLyrics() else hideFloatingLyrics()
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -116,9 +119,7 @@ class PlaybackService : MediaSessionService() {
                 tick()
             }
         }
-        if (getSharedPreferences(AppPreferences.PREFS_NAME, MODE_PRIVATE)
-                .getBoolean(AppPreferences.KEY_FLOATING_LYRICS, false)
-        ) {
+        if (floatingLyricsEnabled() && player.isPlaying) {
             showFloatingLyrics()
         }
     }
@@ -281,7 +282,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_SET_FLOATING_LYRICS) {
-            if (intent.getBooleanExtra(EXTRA_FLOATING_LYRICS_ENABLED, false)) {
+            if (intent.getBooleanExtra(EXTRA_FLOATING_LYRICS_ENABLED, false) && player.isPlaying) {
                 showFloatingLyrics()
             } else {
                 hideFloatingLyrics()
@@ -290,6 +291,11 @@ class PlaybackService : MediaSessionService() {
         }
         return super.onStartCommand(intent, flags, startId)
     }
+
+    private fun floatingLyricsEnabled(): Boolean = getSharedPreferences(
+        AppPreferences.PREFS_NAME,
+        MODE_PRIVATE,
+    ).getBoolean(AppPreferences.KEY_FLOATING_LYRICS, false)
 
     override fun onDestroy() {
         ticker?.cancel()

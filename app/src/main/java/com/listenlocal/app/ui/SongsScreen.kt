@@ -57,9 +57,8 @@ import com.listenlocal.app.data.SongRecord
 import com.listenlocal.app.data.SongSort
 import com.listenlocal.app.domain.SongSorter
 import com.listenlocal.app.domain.StatsCalculator
-import com.listenlocal.app.domain.formatCompactDuration
+import com.listenlocal.app.domain.formatRoundedDuration
 import com.listenlocal.app.domain.formatTrackDuration
-import com.listenlocal.app.domain.minutesLabel
 import java.time.LocalDate
 import java.util.Locale
 
@@ -393,7 +392,7 @@ private fun ListeningSnapshotCard(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = "${minutesLabel(todayMs)} 分钟",
+                    text = formatRoundedDuration(todayMs),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
@@ -426,7 +425,7 @@ private fun ListeningSnapshotCard(
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
-                    text = formatCompactDuration(yearMs),
+                    text = formatRoundedDuration(yearMs),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

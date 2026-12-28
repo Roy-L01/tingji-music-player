@@ -54,3 +54,12 @@
 - 成熟软件/开源参考：本轮交互参考 Auxio、Retro Music Player、Gramophone 及主流本地播放器常见的「主题/排序/内嵌封面/同步歌词/桌面歌词/小部件」做法；实现仍使用官方 Jetpack Compose、Media3、MediaMetadataRetriever、AppWidget 与 WindowManager API，未复制 GPL 源码或引入网络歌词源。
 - 验证结论：25 项单测全部通过（BackupCodec 4、Formatters 4、LrcParser 6、SongSorter 5、StatsCalculator 6）；lint 0 错误、1 条 kapt→KSP 建议；`assembleDebug` 成功。APK 为 `1.1.0-debug`（versionCode 2）、20,147,681 字节、SHA-256 `CC1F65C5710F2DD73BC41FA548B81FADDE1BB78CE461A846880241D10507D8A7`，仍无网络权限。
 - 仍未真机验证：无 Android 设备/模拟器，封面大图内存、HyperOS 悬浮窗与后台保活、FLAC 真实文件 LRC 定位、桌面小部件 onUpdate 刷新、主题取色观感及原有通知/SAF 流程需在 K50 实测。
+
+## 1.2.0 迭代（2026-12-29）
+- 用户补充与最终要求：主题可变化或跟随系统；歌曲按歌名首字母、歌手首字母或播放次数排序；设置与隐私页重排且聆听统计不独立占块；以 FLAC、内嵌封面、同名 LRC 为主要场景，点进歌曲可看封面和歌词，排序列表不显示前置首字母，并加入桌面歌词与桌面小部件；参考成熟音乐软件。
+- Android 的中文 `Collator` 会把汉字和拉丁字母分组，不能直接混合排序；最终用 `pinyin4j` 把汉字转成去声拼音，和 case-fold 后的英文生成统一 key，再做 A–Z 比较。同音用中文 Collator/原文/ID 回退，保证稳定。多音字默认取首个标准读音，是已知限制。
+- 深色模式设置页标题/正文曾误用主题 `primary`，在近黑背景上对比度低；改为 `onSurface`/`onSurfaceVariant`，并检查卡片分隔线和强调色。
+- 桌面歌词暂停后仍停留是状态同步缺陷：悬浮层只随歌词/曲目更新；增加 based on `isPlaying` 的显示/移除，暂停时隐藏、恢复时重现、关闭开关时移除，并保留拖动位置。
+- 统计摘要曾出现今日 2 分钟、今年 1 分钟：今年使用 `formatDuration` 向下取整而今日使用 `minutesLabel` 四舍五入。统一摘要卡片为 `formatRoundedDuration`，<60 秒为「不到 1 分钟」，避免口径不一致。
+- 验收方式：通过 API 34 模拟器用 6 首合成 FLAC（真实内嵌 JPEG/PNG 封面与同名 LRC）验证 UI/交互、媒体会话、桌面悬浮层与 AppWidget；最终用户因模拟器速度删除整套虚拟机与系统镜像，后续仅交付 APK 给真机测试。
+- 最终交付：1.2.0 debug（versionCode 3），29 项单测全部通过，lint 0 错误，APK 20,665,744 字节，SHA-256 `5D8D9066ECE5D793F8E6F7D3CFBA6D74DD3A376371B046B5119AF48A96174927`，v2 签名，无网络/网络状态权限。

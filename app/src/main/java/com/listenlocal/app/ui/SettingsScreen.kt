@@ -210,7 +210,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(2.dp))
                         Text(
-                            "播放时在其他应用上方显示同步歌词，可按住拖动；只有在应用内授予「所有文件访问」后才能读取同目录的 LRC。",
+                            "播放时在其他应用上方显示同步歌词，暂停后自动隐藏，可按住拖动；只有在应用内授予「所有文件访问」后才能读取同目录的 LRC。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

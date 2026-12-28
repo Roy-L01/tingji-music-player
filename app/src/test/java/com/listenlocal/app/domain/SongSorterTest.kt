@@ -55,6 +55,51 @@ class SongSorterTest {
     }
 
     @Test
+    fun titleSort_mixesPinyinAndLatinInOneAlphabeticalOrder() {
+        val songs = listOf(
+            song(1, "晴天", "周杰伦"),
+            song(2, "Rolling in the Deep", "Adele"),
+            song(3, "夜曲", "周杰伦"),
+            song(4, "Love Story", "Taylor Swift"),
+            song(5, "富士山下", "陈奕迅"),
+            song(6, "倔强", "五月天"),
+        )
+
+        val sorted = SongSorter.sort(songs, SongSort.TITLE)
+
+        assertEquals(
+            listOf("富士山下", "倔强", "Love Story", "晴天", "Rolling in the Deep", "夜曲"),
+            sorted.map { it.title },
+        )
+    }
+
+    @Test
+    fun artistSort_mixesPinyinAndLatinInOneAlphabeticalOrder() {
+        val songs = listOf(
+            song(1, "Rolling in the Deep", "Adele"),
+            song(2, "晴天", "周杰伦"),
+            song(3, "富士山下", "陈奕迅"),
+            song(4, "Love Story", "Taylor Swift"),
+            song(5, "倔强", "五月天"),
+        )
+
+        val sorted = SongSorter.sort(songs, SongSort.ARTIST)
+
+        assertEquals(
+            listOf("Adele", "陈奕迅", "Taylor Swift", "五月天", "周杰伦"),
+            sorted.map { it.artist },
+        )
+    }
+
+    @Test
+    fun sortKey_handlesPunctuation_accentsAndCase() {
+        assertEquals("ai zai xi yuan qian", SongSorter.sortKey("《爱在西元前》"))
+        assertEquals("love story", SongSorter.sortKey("  LOVE   Story "))
+        assertEquals("cafe", SongSorter.sortKey("Café"))
+        assertEquals("lv se", SongSorter.sortKey("绿色"))
+    }
+
+    @Test
     fun playCounts_onlyIncludeEffectivePlays() {
         val events = listOf(
             event(songId = 10, listenedMs = 30_000),
