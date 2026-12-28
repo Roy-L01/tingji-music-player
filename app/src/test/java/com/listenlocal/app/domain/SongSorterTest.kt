@@ -4,6 +4,7 @@ import com.listenlocal.app.data.ListenEvent
 import com.listenlocal.app.data.SongRecord
 import com.listenlocal.app.data.SongSort
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Test
 
 class SongSorterTest {
@@ -127,11 +128,37 @@ class SongSorterTest {
         assertEquals(listOf(3L, 2L, 1L, 4L), sorted.map { it.id })
     }
 
-    private fun song(id: Long, title: String, artist: String): SongRecord = SongRecord(
+    @Test
+    fun filter_matchesTitleArtistOrAlbum_andIgnoresCase() {
+        val songs = listOf(
+            song(1, "晴天", "周杰伦", "叶惠美"),
+            song(2, "Love Story", "Taylor Swift", "Fearless"),
+            song(3, "夜曲", "周杰伦", "十一月的萧邦"),
+        )
+
+        assertEquals(listOf(1L), SongSorter.filter(songs, "晴天").map { it.id })
+        assertEquals(listOf(1L, 3L), SongSorter.filter(songs, "周杰伦").map { it.id })
+        assertEquals(listOf(2L), SongSorter.filter(songs, "fearless").map { it.id })
+        assertEquals(listOf(2L), SongSorter.filter(songs, "  LOVE ").map { it.id })
+    }
+
+    @Test
+    fun filter_blankQuery_returnsOriginalList() {
+        val songs = listOf(song(1, "晴天", "周杰伦"), song(2, "夜曲", "周杰伦"))
+
+        assertSame(songs, SongSorter.filter(songs, "   "))
+    }
+
+    private fun song(
+        id: Long,
+        title: String,
+        artist: String,
+        album: String = "测试专辑",
+    ): SongRecord = SongRecord(
         id = id,
         title = title,
         artist = artist,
-        album = "测试专辑",
+        album = album,
         durationMs = 180_000,
         uri = "content://media/external/audio/media/$id",
     )

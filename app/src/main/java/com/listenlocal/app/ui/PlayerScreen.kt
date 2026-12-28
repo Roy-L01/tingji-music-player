@@ -3,6 +3,7 @@ package com.listenlocal.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -160,6 +162,24 @@ fun PlayerScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
+            .pointerInput(hasTrack) {
+                if (hasTrack) {
+                    val threshold = 64.dp.toPx()
+                    var totalDrag = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { totalDrag = 0f },
+                        onDragEnd = {
+                            if (totalDrag >= threshold) showLyrics = true
+                            totalDrag = 0f
+                        },
+                        onDragCancel = { totalDrag = 0f },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            totalDrag += dragAmount
+                        },
+                    )
+                }
+            }
             .padding(horizontal = 24.dp),
     ) {
         Row(
@@ -203,7 +223,7 @@ fun PlayerScreen(
                 )
                 .clickable(enabled = hasTrack) { showLyrics = true },
             corner = 32.dp,
-            glyphSize = 92,
+            iconSize = 92,
         )
         Spacer(Modifier.height(26.dp))
 
@@ -252,6 +272,14 @@ fun PlayerScreen(
                     positionMs = state.positionMs,
                 )
             }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "在封面或歌词上右滑，查看完整歌词",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
         Spacer(Modifier.height(18.dp))
@@ -485,6 +513,22 @@ private fun LyricsView(
             .background(appBackgroundBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
+            .pointerInput(state.songId) {
+                val threshold = 64.dp.toPx()
+                var totalDrag = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { totalDrag = 0f },
+                    onDragEnd = {
+                        if (totalDrag <= -threshold) onBackToPlayer()
+                        totalDrag = 0f
+                    },
+                    onDragCancel = { totalDrag = 0f },
+                    onHorizontalDrag = { change, dragAmount ->
+                        change.consume()
+                        totalDrag += dragAmount
+                    },
+                )
+            }
             .padding(horizontal = 24.dp),
     ) {
         Row(
@@ -524,7 +568,7 @@ private fun LyricsView(
                 label = state.title.ifBlank { "♪" },
                 modifier = Modifier.size(92.dp),
                 corner = 22.dp,
-                glyphSize = 32,
+                iconSize = 32,
             )
             Spacer(Modifier.size(16.dp))
             Column(modifier = Modifier.weight(1f)) {

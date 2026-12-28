@@ -32,6 +32,11 @@ data class YearStats(
     val topArtists: List<TopArtist>,
 )
 
+data class ListeningTotals(
+    val todayMs: Long,
+    val yearMs: Long,
+)
+
 object StatsCalculator {
     const val MIN_PLAY_MS = 30_000L
 
@@ -101,6 +106,25 @@ object StatsCalculator {
         zone: ZoneId = ZoneId.systemDefault(),
     ): Long = events.sumOf { event ->
         if (event.listenedMs > 0 && dateOf(event.startedAt, zone) == date) event.listenedMs else 0L
+    }
+
+    /** Lightweight totals for the library header; avoids building the whole annual report on every tick. */
+    fun listeningTotals(
+        events: List<ListenEvent>,
+        today: LocalDate,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): ListeningTotals {
+        var todayMs = 0L
+        var yearMs = 0L
+        for (event in events) {
+            if (event.listenedMs <= 0L) continue
+            val date = dateOf(event.startedAt, zone)
+            if (date.year == today.year) {
+                yearMs += event.listenedMs
+                if (date == today) todayMs += event.listenedMs
+            }
+        }
+        return ListeningTotals(todayMs = todayMs, yearMs = yearMs)
     }
 
     fun lastDays(

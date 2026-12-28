@@ -17,6 +17,8 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.listenlocal.app.data.SongRecord
 import com.listenlocal.app.playback.PlaybackService
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class PlayerUiState(
     val connected: Boolean = false,
@@ -53,6 +56,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
     private var pendingPlay: (() -> Unit)? = null
+    private var playJob: Job? = null
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
@@ -128,10 +132,18 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         _state.update { it.copy(errorMessage = null) }
-        val items = songs.map { it.toMediaItem() }
-        connected.setMediaItems(items, startIndex.coerceIn(0, items.lastIndex), 0L)
-        connected.prepare()
-        connected.play()
+        playJob?.cancel()
+        val queue = ArrayList(songs)
+        val index = startIndex.coerceIn(0, queue.lastIndex)
+        playJob = viewModelScope.launch {
+            // Building metadata for hundreds of large tracks can take tens of milliseconds.
+            // Keep it off the main thread and let a newer tap cancel an older request.
+            val items = withContext(Dispatchers.Default) { queue.map { it.toMediaItem() } }
+            val activeController = controller ?: return@launch
+            activeController.setMediaItems(items, index, 0L)
+            activeController.prepare()
+            activeController.play()
+        }
     }
 
     fun togglePlayPause() {

@@ -176,6 +176,25 @@ class StatsCalculatorTest {
         )
     }
 
+    @Test
+    fun listeningTotals_separatesTodayFromYear_andIgnoresZeroTime() {
+        val events = listOf(
+            event(1, startedAt = local("2025-12-31T23:50:00"), listenedMs = 30_000),
+            event(2, startedAt = local("2026-01-01T00:00:10"), listenedMs = 40_000),
+            event(3, startedAt = local("2026-06-01T12:00:00"), listenedMs = 60_000),
+            event(4, startedAt = local("2026-06-01T13:00:00"), listenedMs = 0, completed = true),
+        )
+
+        val totals = StatsCalculator.listeningTotals(
+            events = events,
+            today = LocalDate.of(2026, 6, 1),
+            zone = shanghai,
+        )
+
+        assertEquals(60_000L, totals.todayMs)
+        assertEquals(100_000L, totals.yearMs)
+    }
+
     private fun event(
         songId: Long,
         title: String = "歌曲$songId",

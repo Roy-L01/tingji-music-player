@@ -284,10 +284,9 @@ fun StatsScreen(
                                 )
                                 Artwork(
                                     seed = song.songId,
-                                    label = song.title,
                                     modifier = Modifier.size(44.dp),
                                     corner = 12.dp,
-                                    glyphSize = 16,
+                                    iconSize = 16,
                                 )
                                 Spacer(Modifier.size(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {

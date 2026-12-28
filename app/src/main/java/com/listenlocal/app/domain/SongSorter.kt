@@ -11,6 +11,7 @@ import net.sourceforge.pinyin4j.format.HanyuPinyinVCharType
 import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Pure sorting helpers for the local library.
@@ -24,6 +25,8 @@ import java.util.Locale
  */
 object SongSorter {
     private data class SortKeys(val title: String, val artist: String)
+    private const val MAX_KEY_CACHE_ENTRIES = 8192
+    private val keyCache = ConcurrentHashMap<String, String>()
 
     private val pinyinFormat = HanyuPinyinOutputFormat().apply {
         caseType = HanyuPinyinCaseType.LOWERCASE
@@ -37,6 +40,17 @@ object SongSorter {
         }
         .groupingBy { it.songId }
         .eachCount()
+
+    /** Case-insensitive search across title, artist and album; a blank query keeps the same list. */
+    fun filter(songs: List<SongRecord>, query: String): List<SongRecord> {
+        val needle = query.trim().lowercase(Locale.ROOT)
+        if (needle.isEmpty()) return songs
+        return songs.filter { song ->
+            song.title.lowercase(Locale.ROOT).contains(needle) ||
+                song.artist.lowercase(Locale.ROOT).contains(needle) ||
+                song.album.lowercase(Locale.ROOT).contains(needle)
+        }
+    }
 
     fun sort(
         songs: List<SongRecord>,
@@ -95,6 +109,14 @@ object SongSorter {
 
     /** Mixed Chinese/Latin sort key, e.g. "晴天" -> "qing tian", "Adele" -> "adele". */
     internal fun sortKey(text: String): String {
+        keyCache[text]?.let { return it }
+        val built = buildSortKey(text)
+        if (keyCache.size >= MAX_KEY_CACHE_ENTRIES) keyCache.clear()
+        keyCache[text] = built
+        return built
+    }
+
+    private fun buildSortKey(text: String): String {
         val output = StringBuilder(text.length * 2)
         for (ch in Normalizer.normalize(text.trim(), Normalizer.Form.NFD)) {
             val reading = if (ch.code >= 0x3400) {

@@ -62,10 +62,15 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.listenlocal.app.domain.SongSorter
 import com.listenlocal.app.domain.YearStats
 import com.listenlocal.app.ui.theme.appBackgroundBrush
 import com.listenlocal.app.viewmodel.AppViewModel
 import com.listenlocal.app.viewmodel.PlayerViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 @Composable
 fun ListenApp(
@@ -82,7 +87,16 @@ fun ListenApp(
     val themePalette by appViewModel.themePalette.collectAsStateWithLifecycle()
     val scanning by appViewModel.scanning.collectAsStateWithLifecycle()
     val restorePreview by appViewModel.restorePreview.collectAsStateWithLifecycle()
-    val playerState by playerViewModel.state.collectAsStateWithLifecycle()
+    val currentSongId by remember(playerViewModel) {
+        playerViewModel.state.map { it.songId }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val isPlaying by remember(playerViewModel) {
+        playerViewModel.state.map { it.isPlaying }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = false)
+    var playCounts by remember { mutableStateOf(emptyMap<Long, Int>()) }
+    LaunchedEffect(events) {
+        playCounts = withContext(Dispatchers.Default) { SongSorter.playCounts(events) }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showStats by rememberSaveable { mutableStateOf(false) }
@@ -128,15 +142,9 @@ fun ListenApp(
     ) {
         val activeReport = reportStats
         when {
-            showPlayer -> PlayerScreen(
-                state = playerState,
+            showPlayer -> PlayerRoute(
+                viewModel = playerViewModel,
                 onBack = { showPlayer = false },
-                onTogglePlayPause = playerViewModel::togglePlayPause,
-                onSeek = playerViewModel::seekToFraction,
-                onPrevious = playerViewModel::previous,
-                onNext = playerViewModel::next,
-                onToggleShuffle = playerViewModel::toggleShuffle,
-                onCycleRepeat = playerViewModel::cycleRepeatMode,
             )
 
             activeReport != null -> YearReportScreen(
@@ -150,16 +158,10 @@ fun ListenApp(
                 snackbarHost = { SnackbarHost(snackbarHostState) },
                 bottomBar = {
                     Column {
-                        if (playerState.songId != null) {
-                            MiniPlayer(
-                                title = playerState.title,
-                                artist = playerState.artist,
-                                songId = playerState.songId ?: 0L,
-                                songUri = playerState.mediaUri,
-                                isPlaying = playerState.isPlaying,
-                                progress = playerState.progress,
+                        if (currentSongId != null) {
+                            MiniPlayerRoute(
+                                viewModel = playerViewModel,
                                 onClick = { showPlayer = true },
-                                onToggle = playerViewModel::togglePlayPause,
                             )
                         }
                         NavigationBar(
@@ -202,8 +204,10 @@ fun ListenApp(
                             SongsScreen(
                                 songs = songs,
                                 events = events,
+                                playCounts = playCounts,
                                 dailyGoalMinutes = dailyGoal,
-                                currentSongId = playerState.songId,
+                                currentSongId = currentSongId,
+                                isPlaying = isPlaying,
                                 permissionGranted = permissionGranted,
                                 scanning = scanning,
                                 sort = songSort,
@@ -212,6 +216,7 @@ fun ListenApp(
                                 onRequestPermission = requestPermission,
                                 onRefresh = appViewModel::refreshLibrary,
                                 onPlaySong = playerViewModel::playSongs,
+                                onTogglePlayPause = playerViewModel::togglePlayPause,
                             )
                         }
 
@@ -253,6 +258,43 @@ fun ListenApp(
             }
         }
     }
+}
+
+@Composable
+private fun PlayerRoute(
+    viewModel: PlayerViewModel,
+    onBack: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    PlayerScreen(
+        state = state,
+        onBack = onBack,
+        onTogglePlayPause = viewModel::togglePlayPause,
+        onSeek = viewModel::seekToFraction,
+        onPrevious = viewModel::previous,
+        onNext = viewModel::next,
+        onToggleShuffle = viewModel::toggleShuffle,
+        onCycleRepeat = viewModel::cycleRepeatMode,
+    )
+}
+
+@Composable
+private fun MiniPlayerRoute(
+    viewModel: PlayerViewModel,
+    onClick: () -> Unit,
+) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val songId = state.songId ?: return
+    MiniPlayer(
+        title = state.title,
+        artist = state.artist,
+        songId = songId,
+        songUri = state.mediaUri,
+        isPlaying = state.isPlaying,
+        progress = state.progress,
+        onClick = onClick,
+        onToggle = viewModel::togglePlayPause,
+    )
 }
 
 @Composable
@@ -313,7 +355,7 @@ private fun MiniPlayer(
                     label = title.ifBlank { "♪" },
                     modifier = Modifier.size(44.dp),
                     corner = 12.dp,
-                    glyphSize = 16,
+                    iconSize = 16,
                 )
                 Spacer(Modifier.width(11.dp))
                 Column(modifier = Modifier.weight(1f)) {

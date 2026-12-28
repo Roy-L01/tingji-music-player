@@ -65,10 +65,9 @@ fun artworkBrush(seed: Long): Brush {
 @Composable
 fun Artwork(
     seed: Long,
-    label: String,
     modifier: Modifier = Modifier,
     corner: Dp = 16.dp,
-    glyphSize: Int = 18,
+    iconSize: Int = 18,
 ) {
     Box(
         modifier = modifier
@@ -89,22 +88,12 @@ fun Artwork(
                     .background(Color.White.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
-                val glyph = label.trim().take(1).uppercase()
-                if (glyph.isBlank()) {
-                    Icon(
-                        imageVector = Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.size(glyphSize.dp),
-                    )
-                } else {
-                    Text(
-                        text = glyph,
-                        color = Color.White,
-                        fontWeight = FontWeight.Black,
-                        fontSize = glyphSize.sp,
-                    )
-                }
+                Icon(
+                    imageVector = Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.size(iconSize.dp),
+                )
             }
         }
     }
@@ -121,10 +110,10 @@ fun CoverArt(
     label: String,
     modifier: Modifier = Modifier,
     corner: Dp = 16.dp,
-    glyphSize: Int = 18,
+    iconSize: Int = 18,
 ) {
     if (songId == null || songUri.isNullOrBlank()) {
-        Artwork(seed = songId ?: 0L, label = label, modifier = modifier, corner = corner, glyphSize = glyphSize)
+        Artwork(seed = songId ?: 0L, modifier = modifier, corner = corner, iconSize = iconSize)
         return
     }
     val context = LocalContext.current
@@ -141,7 +130,7 @@ fun CoverArt(
             modifier = modifier.clip(RoundedCornerShape(corner)),
         )
     } else {
-        Artwork(seed = songId, label = label, modifier = modifier, corner = corner, glyphSize = glyphSize)
+        Artwork(seed = songId, modifier = modifier, corner = corner, iconSize = iconSize)
     }
 }
 

@@ -46,3 +46,12 @@
 - 模拟器上以 6 首带内嵌封面与同名 LRC 的合成 FLAC 验收：两种字母排序与播放次数排序正确；浅色/深色/跟随系统切换正常；深色设置正文可读；全屏歌词和首页分钟统计正常；桌面歌词在播放时跨应用显示、可拖动，暂停自动隐藏；小部件可添加并能控制播放、暂停、切歌。
 - 用户指出模拟器流程太慢，明确要求「删掉虚拟机，以后我来真机测试」。已删除工作区内 AndroidEmulator/AVD、模拟器与系统镜像、临时副本及 AEHD 驱动，确认没有 emulator/qemu/crashpad 进程；保留 JDK/Gradle/SDK 构建工具，不再继续耗时设备测试。
 - 待用户真机验收：K50/HyperOS 下真实 FLAC 曲库封面与 LRC 定位、悬浮窗/小部件授权与后台保活、通知栏/锁屏、SAF 与备份恢复。后续可选优化：按歌词内容搜索、收藏/歌单与队列界面、持久化队列、睡眠定时、均衡器/ReplayGain、小部件尺寸/样式自定义、桌面歌词字号/透明度/锁定等。
+
+## 2026-12-29 — 1.3.0 紧凑列表、性能与手势迭代
+- 用户反馈（附图参考成熟本地播放器）：按钮响应迟钝；快速滑动后仍看到字母/首字占位；列表应改为紧凑、文字优先的成熟音乐软件样式。此前还要求播放页右滑查看歌词。
+- 曲库页重构：`SongsScreen.kt` 改为紧凑头部（听迹、统计摘要、搜索、全部播放 (N)、排序下拉、刷新）与紧凑文字行；移除列表封面缩略图、首字母分组标题和首字图案；行内保留歌名、歌手·专辑、时长/有效次数与快捷播放按钮。
+- 性能：`PlayerViewModel.playSongs` 取消上一轮队列任务，并在 `Dispatchers.Default` 预构建 `MediaItem`；排序、搜索过滤与播放次数统计移至后台；`SongSorter` 对拼音/字母排序键使用线程安全小容量缓存；根界面只收集派生出的当前歌曲/播放状态，减少全局重组。
+- 手势与封面：`PlayerScreen.kt` 支持在播放页右滑 ≥64dp 打开歌词、歌词页左滑返回；保留「歌词」按钮。无封面时 `Components.kt` 改为渐变底 + 音符图形，不再显示首字。
+- 统计：`StatsCalculator.listeningTotals` 统一汇总今日/年度毫秒，避免首页取整口径不一致；首页摘要改为后台计算。
+- 验证：最终 `testDebugUnitTest lintDebug assembleDebug` 成功；32 项单测全部通过（BackupCodec 4、Formatters 5、LrcParser 6、SongSorter 10、StatsCalculator 7），lint 0 错误、1 条 kapt→KSP 警告。期间修复 compile 的 `formatMinutes` 导入错误，以及 Compose lint 的 `ProduceStateDoesNotAssignValue`、`StateFlowValueCalledInComposition`。最终 APK 为 `1.3.0-debug`（versionCode 4），20,699,731 字节，SHA-256 `24B12B52FD4685B3233AB4A0DAF07E22321F87D89E074455D669B7EC2D9D7F55`，v2 签名通过，232 项 ZIP，仍无网络/网络状态权限。
+- 交付：`dist/tingji-1.3.0-debug.apk`。模拟器已按用户要求删除且不再重建；本轮没有真机，新性能表现、大曲库流畅度、首字残留和滑动手势需用户 K50 真机验证。
