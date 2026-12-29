@@ -2,7 +2,7 @@
 
 一个面向个人离线使用的 Android 本地音乐播放器。它读取手机里的音频文件，不联网、不建账号、不上传播放记录；把每一次真实播放累计成聆听账本，并生成可保存、可分享的年度聆听长图。
 
-项目针对 **Redmi K50 / HyperOS 2.0.10.0（Android 14 / API 34）** 设计，最低支持 Android 8.0（API 26），使用 Kotlin、Jetpack Compose Material 3、Media3（ExoPlayer + MediaSessionService）、Room 和 SharedPreferences。
+项目针对 **Android 14 / API 34** 设计，最低支持 Android 8.0（API 26），使用 Kotlin、Jetpack Compose Material 3、Media3（ExoPlayer + MediaSessionService）、Room 和 SharedPreferences。
 
 > 版本：`1.3.0`（debug 构建，版本号 4，应用 ID `com.listenlocal.app.debug`）。这是可侧载的开发签名 APK，不是上架应用商店的正式签名包。
 
